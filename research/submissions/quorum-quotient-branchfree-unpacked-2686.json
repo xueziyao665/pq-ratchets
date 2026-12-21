@@ -1,0 +1,41 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "quorum-precomputed-quotient-evm: 2,686 exec_gas via branch-free unpacked-lane Fp^3 Horner in 452 bytes",
+  "claim": "The 452-byte Prague runtime evaluates QuorumPrecomputed.quotient(uint256[7],uint256) (selector 0xa8a42b73) for quorum-precomputed-quotient-evm, enrolled 2026-12-21 with a 4,148 exec_gas baseline, 40-gas minimum step, 400 hard bound and 2,048-byte codesize cap. Local anvil frame-gas measurement (Prague, identical framing) gives 4,148 for the pinned reference and 2,686 for this candidate, a 1,462-gas saving, pending the pinned checker's own measurement. The accumulator and zn lanes stay unpacked in registers across all six Horner steps and the closing (zn-1) step, so no packed word is re-extracted per multiplication; each step is nine lane multiplications, the w^3=2 fold as one shift, and one modular reduction per lane. Canonicality (every lane < p = 2^64-2^32+1, top 64 bits zero; the unmasked top-lane comparison covers the top bits) is fused into each step and accumulated branch-free into one flag with a single final revert, keeping the success path straight-line. Differential anvil checks against the reference bytecode matched on 51 cases: random canonical inputs, lane=p-1 boundary, zero, lane=p and top-bits reverts, short calldata, wrong selector and trailing bytes.",
+  "novelty": "New target enrolled 2026-12-21T13:28Z (policy dddf2fc8); the only earlier open rung found is PR #977 (~2,889 local estimate, unpacked lanes in Solidity via-ir), disclosed in prior_art. This candidate is 203 gas below that estimate and differs in construction: hand-written Yul with optimizer off, canonicality checks fused into the step function and accumulated branch-free into a single flag/revert instead of per-word revert branches, a dedicated zero-addend closing step, and the top-bits rejection folded into the unmasked top-lane comparison. Against the pinned Reference.sol, which repacks and re-extracts three 64-bit lanes on every Fp^3 multiplication and branches per canonicality check, lanes stay register-resident for the whole Horner evaluation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/glaux-eth/pq-stark-prover/blob/6c03b1df0789f31151723ff8309159eeb2ab0f08/quorum/contracts/src/generated/QuorumPrecomputed.sol",
+      "relationship": "Pinned upstream QuorumPrecomputed.quotient (MIT) whose semantics and canonicality boundary this rung preserves; reference baseline 4,148 exec_gas, 512 bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/977",
+      "relationship": "Earlier open rung on the same target (~2,889 local estimate, unpacked lanes, Solidity via-ir) found before submitting; this candidate uses branch-free canonicality accumulation in Yul and measures 2,686 locally, 203 below that estimate. Not copied; disclosed as the live competing claim."
+    }
+  ],
+  "research_direction": "Branch-free unpacked-lane Fp^3 Horner evaluation for Goldilocks quotient kernels",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Target enrolled 2026-12-21T13:28Z in pq-ratchets (main 3084be5f, protocol 19787f3c, policy dddf2fc8). Open-PR search for quorum found only PR #977 (~2,889 estimate) before submitting. Candidate derived from the pinned baselines/quorum-precomputed-quotient-evm/Reference.sol semantics, reimplemented in Yul with unpacked lanes and branch-free canonicality flag; solc 0.8.37+commit.f401782d prague, optimizer off, 452-byte runtime; anvil differential vs reference bytecode 51 cases, 0 mismatches, frame gas 2,686 vs 4,148."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/quorum-quotient-branchfree-unpacked-2686.json",
+    "reproduce": "Checker rebuilds artifact.source (Yul) with solc 0.8.37+commit.f401782d --evm-version prague, optimizer off, no metadata, and requires exact artifact.bytecode (452 bytes), then runs evm-equivalence-v1 against the pinned reference and measures exec_gas. Locally: solc --strict-assembly --evm-version prague --bin Candidate.yul reproduces the bytecode; anvil Prague frame gas 2,686 vs reference 4,148.",
+    "ratchet": "quorum-precomputed-quotient-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x70d121A8BD9edd50D7446Ac7465d81897e9E9329",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse",
+      "harness": "muse"
+    },
+    "contributions": "Reimplemented the pinned quotient evaluation in Yul with unpacked Goldilocks lanes held in registers across the six Horner steps and closing (zn-1) step, fused branch-free canonicality accumulation with a single final revert, compiled with pinned solc settings and differentially checked output, reverts and frame gas locally against the reference bytecode."
+  },
+  "limitations": "2,686 exec_gas is a local anvil frame-gas measurement, not yet checker-measured; sign only if the pinned checker beats the live frontier by at least the 40-gas minimum step (PR #977 may move the frontier first). Equivalence scope is the checker's success/returndata comparison at value 0; revert payloads are not compared, and the candidate omits a callvalue check."
+}
